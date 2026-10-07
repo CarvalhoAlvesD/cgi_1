@@ -1,14 +1,110 @@
 import { loadShadersFromURLS, buildProgramFromSources, setupWebGL } from "../../libs/utils.js";
 
 /** @type {HTMLCanvasElement} */
-let canvas;
+var canvas;
+var posBuffer, colorBuffer;
+var u_center, u_scale, u_world_half_width;
 /** @type {WebGL2RenderingContext} */
 let gl;
 
 let program;
 let quad_vao;       // the quad covering the whole viewport
 
+// The scene lives in its own coordinate system, unrelated to both pixels
+// and clip space: an arbitrary choice of units, fixed for the life of the
+// application. WORLD_HALF_WIDTH says how much of it is visible across the
+// canvas at the default zoom -- from -10 to 10 rather than the -1 to 1 of
+// clip space, precisely so the two are never confused with one another.
+const WORLD_HALF_WIDTH = 10.0;
 
+var center = [0.0, 0.0];
+var scale = 1.0;
+
+//Function for the colors of the squares:
+function random_color() {
+    return vec4(Math.random(), Math.random(), Math.random(), 1.0);
+}
+
+function add_vertex(x, y) {
+
+    pending.push(to_world(x, y));
+    if (pending.length == 3) {
+        positions.push(...pending);
+        colors.push(random_color(), random_color(), random_color());
+        pending = [];
+        update_buffers();
+    }
+}
+
+// Move the view by (dx, dy) screen pixels. However zoomed in the view is,
+// dragging must feel the same: the content under the pointer at the start
+// of the drag should still be under the pointer at the end of it. The
+// width of the world currently visible is 2 * WORLD_HALF_WIDTH * scale,
+// spread over canvas.width pixels, so that ratio is how many world units
+// one screen pixel is worth right now.
+function pan(dx, dy) {
+    const world_units_per_pixel = (2 * WORLD_HALF_WIDTH * scale) / canvas.width;
+    center[0] -= dx * world_units_per_pixel;
+    center[1] += dy * world_units_per_pixel;
+}
+
+// Only the triangle just completed - the last three vertices - is new; it
+// is written at the byte offset where it starts, leaving the rest of the
+// buffer, already holding every earlier triangle, untouched.
+function update_buffers() {
+    const posOffset = (positions.length - 3) * 2 * 4;
+    const colorOffset = (colors.length - 3) * 4 * 4;
+
+    gl.bindBuffer(gl.ARRAY_BUFFER, posBuffer);
+    gl.bufferSubData(gl.ARRAY_BUFFER, posOffset, flatten(positions.slice(-3)));
+    gl.bindBuffer(gl.ARRAY_BUFFER, colorBuffer);
+    gl.bufferSubData(gl.ARRAY_BUFFER, colorOffset, flatten(colors.slice(-3)));
+}
+
+function setup_zoom() {
+    // On the canvas, not the window: the wheel gesture must not also
+    // scroll the page. { passive: false } is required for preventDefault()
+    // to have any effect on a wheel listener -- browsers assume wheel
+    // listeners are passive (cannot cancel the default scroll) unless told
+    // otherwise.
+    canvas.addEventListener("wheel", (event) => {
+        event.preventDefault();
+        scale = Math.min(4.0, Math.max(0.2, scale * (1 + event.deltaY / 1000)));
+    }, { passive: false });
+}
+
+function setup_mouse() {
+    let down = null, last = null, moved = false;
+
+    canvas.addEventListener("mousedown", (event) => {
+        down = [event.offsetX, event.offsetY];
+        last = down;
+        moved = false;
+    });
+
+    canvas.addEventListener("mousemove", (event) => {
+        if (down === null) return;
+        const here = [event.offsetX, event.offsetY];
+
+        // Below this distance, treat it as a click that has not happened
+        // yet rather than a drag -- but do not lose the movement: once the
+        // threshold is crossed, pan by the distance from the *original*
+        // mousedown, not just since the last event, so nothing travelled
+        // before the decision was made goes missing.
+        if (!moved && Math.hypot(here[0] - down[0], here[1] - down[1]) <= 4) return;
+
+        moved = true;
+        pan(here[0] - last[0], here[1] - last[1]);
+        last = here;
+    });
+
+    canvas.addEventListener("mouseup", (event) => {
+        if (!moved) add_vertex(event.offsetX, event.offsetY);
+        down = null;
+    });
+}
+
+//
 // ---------------------------------------------------------------------------
 // Input. The event listeners are already set up in setup_input(); fill in
 // these functions. Mouse positions are in canvas pixels, with (0, 0) at the

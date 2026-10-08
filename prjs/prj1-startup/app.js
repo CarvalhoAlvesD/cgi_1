@@ -195,8 +195,8 @@ function setup(shaders) {
     gl.bufferData(gl.ARRAY_BUFFER, corners, gl.STATIC_DRAW);
 
     const a_position = gl.getAttribLocation(program, "a_position");
-    gl.enableVertexAttribArray(a_position);
     gl.vertexAttribPointer(a_position, 2, gl.FLOAT, false, 0, 0);
+    gl.enableVertexAttribArray(a_position);
 
     gl.bindVertexArray(null);
 
@@ -223,7 +223,7 @@ function animate(timestamp) {
     gl.uniform1f(u_scale, scale);
     gl.uniform1f(u_world_half_width, WORLD_HALF_WIDTH);
     gl.bindVertexArray(quad_vao);
-    gl.drawArrays(gl.TRIANGLES, 0, 6);
+    gl.drawArrays(gl.TRIANGLES, 0, positions.length);
     gl.bindVertexArray(null);
     gl.useProgram(null);
 }

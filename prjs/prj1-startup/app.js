@@ -17,6 +17,8 @@ let quad_vao;       // the quad covering the whole viewport
 // clip space, precisely so the two are never confused with one another.
 const WORLD_HALF_WIDTH = 10.0;
 
+const positions = [];
+
 var center = [0.0, 0.0];
 var scale = 1.0;
 
@@ -169,6 +171,15 @@ function setup(shaders) {
 
     program = buildProgramFromSources(gl, shaders["quad.vert"], shaders["quad.frag"]);
 
+    u_center = gl.getUniformLocation(program, "u_center");
+    u_scale = gl.getUniformLocation(program, "u_scale");
+    u_world_half_width = gl.getUniformLocation(program, "u_world_half_width");
+
+    posBuffer = gl.createBuffer();
+    colorBuffer = gl.createBuffer();
+
+
+
     // A quad covering the whole viewport, as two triangles: its corners are
     // the corners of clip space, from (-1, -1) to (1, 1)
     const corners = new Float32Array([
@@ -189,10 +200,14 @@ function setup(shaders) {
 
     gl.bindVertexArray(null);
 
+    setup_mouse();
+    setup_zoom();
+
     resize();
     window.addEventListener("resize", resize);
     setup_input();
 
+    gl.viewport(0, 0, canvas.width, canvas.height);
     gl.clearColor(0.0, 0.0, 0.0, 1.0);
 
     window.requestAnimationFrame(animate);
@@ -204,6 +219,9 @@ function animate(timestamp) {
     gl.clear(gl.COLOR_BUFFER_BIT);
 
     gl.useProgram(program);
+    gl.uniform2fv(u_center, center);
+    gl.uniform1f(u_scale, scale);
+    gl.uniform1f(u_world_half_width, WORLD_HALF_WIDTH);
     gl.bindVertexArray(quad_vao);
     gl.drawArrays(gl.TRIANGLES, 0, 6);
     gl.bindVertexArray(null);

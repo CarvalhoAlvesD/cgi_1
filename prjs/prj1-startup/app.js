@@ -1,4 +1,5 @@
 import { loadShadersFromURLS, buildProgramFromSources, setupWebGL } from "../../libs/utils.js";
+import { vec2, vec4, flatten } from "../../libs/MV.js";
 
 /** @type {HTMLCanvasElement} */
 var canvas;
@@ -7,9 +8,9 @@ var u_center, u_scale, u_world_half_width;
 /** @type {WebGL2RenderingContext} */
 let gl;
 
-let program;
+let program, point_program;
 let quad_vao;       // the quad covering the whole viewport
-
+let point_vao; //the points 
 // The scene lives in its own coordinate system, unrelated to both pixels
 // and clip space: an arbitrary choice of units, fixed for the life of the
 // application. WORLD_HALF_WIDTH says how much of it is visible across the
@@ -17,7 +18,8 @@ let quad_vao;       // the quad covering the whole viewport
 // clip space, precisely so the two are never confused with one another.
 const WORLD_HALF_WIDTH = 10.0;
 
-const positions = [];
+const positions = [vec2(0.0,0.0)];
+const colors = [vec4(1.0, 0.0, 0.0, 1.0)];
 
 var center = [0.0, 0.0];
 var scale = 1.0;
@@ -37,6 +39,7 @@ function add_vertex(x, y) {
         update_buffers();
     }
 }
+  
 
 // Move the view by (dx, dy) screen pixels. However zoomed in the view is,
 // dragging must feel the same: the content under the pointer at the start
@@ -114,6 +117,7 @@ function setup_mouse() {
 // ---------------------------------------------------------------------------
 
 function on_mouse_down(x, y) {
+
 }
 
 function on_mouse_move(x, y) {
@@ -171,6 +175,9 @@ function setup(shaders) {
 
     program = buildProgramFromSources(gl, shaders["quad.vert"], shaders["quad.frag"]);
 
+    //program for the points
+    point_program = buildProgramFromSources(gl, shaders["quad.vert"], shaders["point.frag"]);
+
     u_center = gl.getUniformLocation(program, "u_center");
     u_scale = gl.getUniformLocation(program, "u_scale");
     u_world_half_width = gl.getUniformLocation(program, "u_world_half_width");
@@ -198,6 +205,24 @@ function setup(shaders) {
     gl.vertexAttribPointer(a_position, 2, gl.FLOAT, false, 0, 0);
     gl.enableVertexAttribArray(a_position);
 
+    point_vao = gl.createVertexArray();
+    gl.bindVertexArray(point_vao);
+
+    const buffer2 = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER,buffer2);
+    gl.bufferData(gl.ARRAY_BUFFER, flatten(positions),gl.STATIC_DRAW);
+
+    const a_position2 = gl.getAttribLocation(point_program, "a_position");
+    gl.vertexAttribPointer(a_position, 2, gl.FLOAT, false, 0, 0);
+    gl.enableVertexAttribArray(a_position);
+
+
+
+    //buffer defining for the points:
+   // const point_buffer = gl.createBuffer();
+    //gl.bindBuffer(gl.ARRAY_BUFFER,point_buffer);
+    //gl
+
     gl.bindVertexArray(null);
 
     setup_mouse();
@@ -217,15 +242,21 @@ function animate(timestamp) {
     window.requestAnimationFrame(animate);
 
     gl.clear(gl.COLOR_BUFFER_BIT);
-
+    gl.bindVertexArray(quad_vao);
     gl.useProgram(program);
     gl.uniform2fv(u_center, center);
     gl.uniform1f(u_scale, scale);
     gl.uniform1f(u_world_half_width, WORLD_HALF_WIDTH);
-    gl.bindVertexArray(quad_vao);
     gl.drawArrays(gl.TRIANGLES, 0, 6);
+
+
+    gl.useProgram(point_program);
+    gl.bindVertexArray(point_vao);
+    gl.drawArrays(gl.POINTS, 0, positions.length);
+
+
     gl.bindVertexArray(null);
     gl.useProgram(null);
 }
 
-loadShadersFromURLS(["quad.vert", "quad.frag"]).then(shaders => setup(shaders));
+loadShadersFromURLS(["quad.vert", "quad.frag","point.frag","point.vert"]).then(shaders => setup(shaders));

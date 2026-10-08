@@ -147,7 +147,7 @@ function on_key(key) {
 // ---------------------------------------------------------------------------
 
 function resize() {
-    // Match the canvas's drawing buffer to the size it is shown at, and
+    // Match the canvas' drawing buffer to the size it is shown at, and
     // draw over all of it
     canvas.width = window.innerWidth;
     canvas.height = window.innerHeight;
@@ -223,7 +223,7 @@ function animate(timestamp) {
     gl.uniform1f(u_scale, scale);
     gl.uniform1f(u_world_half_width, WORLD_HALF_WIDTH);
     gl.bindVertexArray(quad_vao);
-    gl.drawArrays(gl.TRIANGLES, 0, positions.length);
+    gl.drawArrays(gl.TRIANGLES, 0, 6);
     gl.bindVertexArray(null);
     gl.useProgram(null);
 }

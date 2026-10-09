@@ -4,7 +4,9 @@ import { vec2, vec4, flatten } from "../../libs/MV.js";
 /** @type {HTMLCanvasElement} */
 var canvas;
 var posBuffer, colorBuffer;
-var u_center, u_scale, u_world_half_width;
+
+var buffer2;
+var u_center, u_scale, u_world_half_width,u_colors,u_positions, u_count;
 /** @type {WebGL2RenderingContext} */
 let gl;
 
@@ -17,9 +19,11 @@ let point_vao; //the points
 // canvas at the default zoom -- from -10 to 10 rather than the -1 to 1 of
 // clip space, precisely so the two are never confused with one another.
 const WORLD_HALF_WIDTH = 10.0;
-
+const MAX_SITES  = 60;
 const positions = [vec2(0.0,0.0)];
 const colors = [vec4(1.0, 0.0, 0.0, 1.0)];
+
+var count = 1;
 
 var center = [0.0, 0.0];
 var scale = 1.0;
@@ -116,7 +120,15 @@ function setup_mouse() {
 // top-left corner and y growing downwards.
 // ---------------------------------------------------------------------------
 
+
 function on_mouse_down(x, y) {
+    positions.push(vec2(     2 * x / canvas.width - 1,
+        1 - 2 * y / canvas.height));
+    gl.bindBuffer(gl.ARRAY_BUFFER, buffer2);
+    gl.bufferData(gl.ARRAY_BUFFER, flatten(positions), gl.STATIC_DRAW);
+
+    colors.push(random_color());
+    count ++;
 
 }
 
@@ -181,6 +193,9 @@ function setup(shaders) {
     u_center = gl.getUniformLocation(program, "u_center");
     u_scale = gl.getUniformLocation(program, "u_scale");
     u_world_half_width = gl.getUniformLocation(program, "u_world_half_width");
+    u_colors = gl.getUniformLocation(program,"u_colors");
+    u_positions = gl.getUniformLocation(program, "u_positions");
+    u_count = gl.getUniformLocation(program, "u_count");
 
     posBuffer = gl.createBuffer();
     colorBuffer = gl.createBuffer();
@@ -205,16 +220,20 @@ function setup(shaders) {
     gl.vertexAttribPointer(a_position, 2, gl.FLOAT, false, 0, 0);
     gl.enableVertexAttribArray(a_position);
 
+    //point handling
     point_vao = gl.createVertexArray();
     gl.bindVertexArray(point_vao);
 
-    const buffer2 = gl.createBuffer();
+    buffer2 = gl.createBuffer();
+    gl.bindVertexArray(point_vao);
+
     gl.bindBuffer(gl.ARRAY_BUFFER,buffer2);
+    gl.bufferData(gl.ARRAY_BUFFER, MAX_SITES * 2 * 4, gl.DYNAMIC_DRAW);
     gl.bufferData(gl.ARRAY_BUFFER, flatten(positions),gl.STATIC_DRAW);
 
     const a_position2 = gl.getAttribLocation(point_program, "a_position");
-    gl.vertexAttribPointer(a_position, 2, gl.FLOAT, false, 0, 0);
-    gl.enableVertexAttribArray(a_position);
+    gl.vertexAttribPointer(a_position2, 2, gl.FLOAT, false, 0, 0);
+    gl.enableVertexAttribArray(a_position2);
 
 
 
@@ -225,8 +244,8 @@ function setup(shaders) {
 
     gl.bindVertexArray(null);
 
-    setup_mouse();
-    setup_zoom();
+   
+
 
     resize();
     window.addEventListener("resize", resize);
@@ -247,6 +266,9 @@ function animate(timestamp) {
     gl.uniform2fv(u_center, center);
     gl.uniform1f(u_scale, scale);
     gl.uniform1f(u_world_half_width, WORLD_HALF_WIDTH);
+    gl.uniform2fv(u_positions, flatten(positions));
+    gl.uniform4fv(u_colors, flatten(colors));
+    gl.uniform1i(u_count, positions.length);
     gl.drawArrays(gl.TRIANGLES, 0, 6);
 
 

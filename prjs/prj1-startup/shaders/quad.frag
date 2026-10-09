@@ -2,18 +2,31 @@
 
 
 precision highp float;
-
+const int MAX_SITES = 60; 
 out vec4 color;
 in vec2 v_position;
 
+uniform vec2 u_positions[MAX_SITES];
+uniform vec4 u_colors[MAX_SITES];
+uniform int u_count;
+
 
 void main() {
-    float a = sqrt((abs(v_position.x + 1.0) * abs(v_position.x + 1.0)) + (abs(v_position.y + .0) + abs(v_position.y+ .0)));
-    float b = sqrt((abs(v_position.x - 1.0) * abs(v_position.x - 1.0)) + (abs(v_position.y + .0) + abs(v_position.y+ .0)));
-    if (a > b){
-        color = vec4(0.2f, 0.4f, 0.6f, 1.0f);
+   int best = -1;
+   float closest_distance = 600000.;
+   for(int i = 0; i < u_count; i++){
+    float dx = v_position.x - u_positions[i].x;
+    float dy = v_position.y - u_positions[i].y;
+    float current = sqrt(dx * dx + dy * dy);
+    if ( current < closest_distance){
+        closest_distance = current;
+        best = i;
+    }
+   }
+    if(best == -1){
+        color = vec4(0.0f, 0.08f, 1.0f, 1.0f);
     }else{
-        color = vec4(0.6f, 0.36f, 0.2f, 1.0f);
+        color = u_colors[best];
     }
     
 

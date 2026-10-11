@@ -6,7 +6,7 @@ var canvas;
 var posBuffer, colorBuffer;
 
 var buffer2;
-var u_center, u_scale, u_world_half_width,u_colors,u_positions, u_count;
+var u_center, u_scale, u_world_half_width,u_colors, u_positions, u_count;
 /** @type {WebGL2RenderingContext} */
 let gl;
 
@@ -26,11 +26,21 @@ const colors = [vec4(1.0, 0.0, 0.0, 1.0)];
 var count = 1;
 
 var center = [0.0, 0.0];
-var scale = 1.0;
+let scale = 0.2;
 
 //Function for the colors of the squares:
 function random_color() {
     return vec4(Math.random(), Math.random(), Math.random(), 1.0);
+}
+
+// Pixels to world coords
+function to_world(x, y) {
+    const nx = (x / canvas.width) * 2 - 1;
+    const ny = 1 - (y / canvas.height) * 2;
+    return vec2(
+        nx * WORLD_HALF_WIDTH * scale + center[0],
+        ny * WORLD_HALF_WIDTH * scale + center[1]
+    );
 }
 
 function add_vertex(x, y) {
@@ -82,37 +92,6 @@ function setup_zoom() {
     }, { passive: false });
 }
 
-function setup_mouse() {
-    let down = null, last = null, moved = false;
-
-    canvas.addEventListener("mousedown", (event) => {
-        down = [event.offsetX, event.offsetY];
-        last = down;
-        moved = false;
-    });
-
-    canvas.addEventListener("mousemove", (event) => {
-        if (down === null) return;
-        const here = [event.offsetX, event.offsetY];
-
-        // Below this distance, treat it as a click that has not happened
-        // yet rather than a drag -- but do not lose the movement: once the
-        // threshold is crossed, pan by the distance from the *original*
-        // mousedown, not just since the last event, so nothing travelled
-        // before the decision was made goes missing.
-        if (!moved && Math.hypot(here[0] - down[0], here[1] - down[1]) <= 4) return;
-
-        moved = true;
-        pan(here[0] - last[0], here[1] - last[1]);
-        last = here;
-    });
-
-    canvas.addEventListener("mouseup", (event) => {
-        if (!moved) add_vertex(event.offsetX, event.offsetY);
-        down = null;
-    });
-}
-
 //
 // ---------------------------------------------------------------------------
 // Input. The event listeners are already set up in setup_input(); fill in
@@ -120,22 +99,53 @@ function setup_mouse() {
 // top-left corner and y growing downwards.
 // ---------------------------------------------------------------------------
 
+// LMS button flags
+let is_press = false;
+let is_dragging = false;
+let down_pos = null;
+let last_mouse_pos = null;
 
 function on_mouse_down(x, y) {
-    positions.push(vec2(     2 * x / canvas.width - 1,
-        1 - 2 * y / canvas.height));
+    is_press = true;
+    is_dragging = false;
+    down_pos = [x, y];
+    last_mouse_pos = [x, y];
+}
+
+function on_mouse_move(x, y) {
+    if (!is_press || !last_mouse_pos) return;
+
+    if (!is_dragging) {
+        if (Math.hypot(x - down_pos[0], y - down_pos[1]) > 4) {
+            is_dragging = true;
+        } else {
+            return;
+        }
+    }
+
+    const dx = x - last_mouse_pos[0];
+    const dy = y - last_mouse_pos[1];
+
+    pan(dx, dy);
+    last_mouse_pos = [x, y];
+}
+
+function on_mouse_up(x, y) {
+    if (!is_press) return;
+    is_press = false;
+
+    if (is_dragging) {
+        is_dragging = false;
+        down_pos = null;
+        last_mouse_pos = null;
+        return;
+    }
+    positions.push(vec2(     2 * x / canvas.width - 1, 1 - 2 * y / canvas.height));
     gl.bindBuffer(gl.ARRAY_BUFFER, buffer2);
     gl.bufferData(gl.ARRAY_BUFFER, flatten(positions), gl.STATIC_DRAW);
 
     colors.push(random_color());
     count ++;
-
-}
-
-function on_mouse_move(x, y) {
-}
-
-function on_mouse_up(x, y) {
 }
 
 // dy > 0 when the wheel is scrolled down (towards the user)
@@ -244,12 +254,10 @@ function setup(shaders) {
 
     gl.bindVertexArray(null);
 
-   
-
-
     resize();
     window.addEventListener("resize", resize);
     setup_input();
+    setup_zoom();
 
     gl.viewport(0, 0, canvas.width, canvas.height);
     gl.clearColor(0.0, 0.0, 0.0, 1.0);

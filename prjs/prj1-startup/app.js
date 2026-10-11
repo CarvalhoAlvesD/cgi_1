@@ -13,6 +13,7 @@ let gl;
 let program, point_program;
 let quad_vao;       // the quad covering the whole viewport
 let point_vao; //the points 
+
 // The scene lives in its own coordinate system, unrelated to both pixels
 // and clip space: an arbitrary choice of units, fixed for the life of the
 // application. WORLD_HALF_WIDTH says how much of it is visible across the

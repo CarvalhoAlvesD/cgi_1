@@ -5,10 +5,13 @@
 
 in vec2 a_position;
 
+<<<<<<< HEAD
 uniform vec2 u_center;
 uniform float u_scale;
 uniform float u_world_half_width;
 
+=======
+>>>>>>> cf1b420b3f4ce265c2bb6ef91e0d616e9bed965e
 out vec2 v_position;
 
 

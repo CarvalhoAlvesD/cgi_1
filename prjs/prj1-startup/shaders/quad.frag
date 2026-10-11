@@ -22,6 +22,7 @@ void main() {
         closest_distance = current;
         best = i;
     }
+    
    }
     if(best == -1){
         color = vec4(0.0f, 0.08f, 1.0f, 1.0f);

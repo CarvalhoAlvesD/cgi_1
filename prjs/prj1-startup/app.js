@@ -1,0 +1,284 @@
+import { loadShadersFromURLS, buildProgramFromSources, setupWebGL } from "../../libs/utils.js";
+import { vec2, vec4, flatten } from "../../libs/MV.js";
+
+/** @type {HTMLCanvasElement} */
+var canvas;
+var posBuffer, colorBuffer;
+
+var buffer2;
+var u_center, u_scale, u_world_half_width,u_colors,u_positions, u_count;
+/** @type {WebGL2RenderingContext} */
+let gl;
+
+let program, point_program;
+let quad_vao;       // the quad covering the whole viewport
+let point_vao; //the points 
+// The scene lives in its own coordinate system, unrelated to both pixels
+// and clip space: an arbitrary choice of units, fixed for the life of the
+// application. WORLD_HALF_WIDTH says how much of it is visible across the
+// canvas at the default zoom -- from -10 to 10 rather than the -1 to 1 of
+// clip space, precisely so the two are never confused with one another.
+const WORLD_HALF_WIDTH = 10.0;
+const MAX_SITES  = 60;
+const positions = [vec2(0.0,0.0)];
+const colors = [vec4(1.0, 0.0, 0.0, 1.0)];
+
+var count = 1;
+
+var center = [0.0, 0.0];
+var scale = 1.0;
+
+//Function for the colors of the squares:
+function random_color() {
+    return vec4(Math.random(), Math.random(), Math.random(), 1.0);
+}
+
+function add_vertex(x, y) {
+
+    pending.push(to_world(x, y));
+    if (pending.length == 3) {
+        positions.push(...pending);
+        colors.push(random_color(), random_color(), random_color());
+        pending = [];
+        update_buffers();
+    }
+}
+  
+
+// Move the view by (dx, dy) screen pixels. However zoomed in the view is,
+// dragging must feel the same: the content under the pointer at the start
+// of the drag should still be under the pointer at the end of it. The
+// width of the world currently visible is 2 * WORLD_HALF_WIDTH * scale,
+// spread over canvas.width pixels, so that ratio is how many world units
+// one screen pixel is worth right now.
+function pan(dx, dy) {
+    const world_units_per_pixel = (2 * WORLD_HALF_WIDTH * scale) / canvas.width;
+    center[0] -= dx * world_units_per_pixel;
+    center[1] += dy * world_units_per_pixel;
+}
+
+// Only the triangle just completed - the last three vertices - is new; it
+// is written at the byte offset where it starts, leaving the rest of the
+// buffer, already holding every earlier triangle, untouched.
+function update_buffers() {
+    const posOffset = (positions.length - 3) * 2 * 4;
+    const colorOffset = (colors.length - 3) * 4 * 4;
+
+    gl.bindBuffer(gl.ARRAY_BUFFER, posBuffer);
+    gl.bufferSubData(gl.ARRAY_BUFFER, posOffset, flatten(positions.slice(-3)));
+    gl.bindBuffer(gl.ARRAY_BUFFER, colorBuffer);
+    gl.bufferSubData(gl.ARRAY_BUFFER, colorOffset, flatten(colors.slice(-3)));
+}
+
+function setup_zoom() {
+    // On the canvas, not the window: the wheel gesture must not also
+    // scroll the page. { passive: false } is required for preventDefault()
+    // to have any effect on a wheel listener -- browsers assume wheel
+    // listeners are passive (cannot cancel the default scroll) unless told
+    // otherwise.
+    canvas.addEventListener("wheel", (event) => {
+        event.preventDefault();
+        scale = Math.min(4.0, Math.max(0.2, scale * (1 + event.deltaY / 1000)));
+    }, { passive: false });
+}
+
+function setup_mouse() {
+    let down = null, last = null, moved = false;
+
+    canvas.addEventListener("mousedown", (event) => {
+        down = [event.offsetX, event.offsetY];
+        last = down;
+        moved = false;
+    });
+
+    canvas.addEventListener("mousemove", (event) => {
+        if (down === null) return;
+        const here = [event.offsetX, event.offsetY];
+
+        // Below this distance, treat it as a click that has not happened
+        // yet rather than a drag -- but do not lose the movement: once the
+        // threshold is crossed, pan by the distance from the *original*
+        // mousedown, not just since the last event, so nothing travelled
+        // before the decision was made goes missing.
+        if (!moved && Math.hypot(here[0] - down[0], here[1] - down[1]) <= 4) return;
+
+        moved = true;
+        pan(here[0] - last[0], here[1] - last[1]);
+        last = here;
+    });
+
+    canvas.addEventListener("mouseup", (event) => {
+        if (!moved) add_vertex(event.offsetX, event.offsetY);
+        down = null;
+    });
+}
+
+//
+// ---------------------------------------------------------------------------
+// Input. The event listeners are already set up in setup_input(); fill in
+// these functions. Mouse positions are in canvas pixels, with (0, 0) at the
+// top-left corner and y growing downwards.
+// ---------------------------------------------------------------------------
+
+
+function on_mouse_down(x, y) {
+    positions.push(vec2(     2 * x / canvas.width - 1,
+        1 - 2 * y / canvas.height));
+    gl.bindBuffer(gl.ARRAY_BUFFER, buffer2);
+    gl.bufferData(gl.ARRAY_BUFFER, flatten(positions), gl.STATIC_DRAW);
+
+    colors.push(random_color());
+    count ++;
+
+}
+
+function on_mouse_move(x, y) {
+}
+
+function on_mouse_up(x, y) {
+}
+
+// dy > 0 when the wheel is scrolled down (towards the user)
+function on_wheel(x, y, dy) {
+}
+
+function on_key(key) {
+    switch (key) {
+        case '1':       // Euclidean distance
+            break;
+        case '2':       // Manhattan distance
+            break;
+        case '3':       // Chebyshev distance
+            break;
+        case 'b':       // toggle cell borders
+            break;
+        case 'x':       // remove the site under the pointer
+            break;
+        case 'm':       // switch rendering technique / split view
+            break;
+    }
+}
+
+
+// ---------------------------------------------------------------------------
+
+function resize() {
+    // Match the canvas' drawing buffer to the size it is shown at, and
+    // draw over all of it
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+    gl.viewport(0, 0, canvas.width, canvas.height);
+}
+
+function setup_input() {
+    canvas.addEventListener("mousedown", (event) => on_mouse_down(event.offsetX, event.offsetY));
+    canvas.addEventListener("mousemove", (event) => on_mouse_move(event.offsetX, event.offsetY));
+    window.addEventListener("mouseup", (event) => on_mouse_up(event.offsetX, event.offsetY));
+    canvas.addEventListener("wheel", (event) => {
+        on_wheel(event.offsetX, event.offsetY, event.deltaY);
+        event.preventDefault();     // don't let the page scroll as well
+    });
+    window.addEventListener("keydown", (event) => on_key(event.key));
+}
+
+function setup(shaders) {
+    canvas = document.getElementById("gl-canvas");
+    gl = setupWebGL(canvas);
+
+    program = buildProgramFromSources(gl, shaders["quad.vert"], shaders["quad.frag"]);
+
+    //program for the points
+    point_program = buildProgramFromSources(gl, shaders["quad.vert"], shaders["point.frag"]);
+
+    u_center = gl.getUniformLocation(program, "u_center");
+    u_scale = gl.getUniformLocation(program, "u_scale");
+    u_world_half_width = gl.getUniformLocation(program, "u_world_half_width");
+    u_colors = gl.getUniformLocation(program,"u_colors");
+    u_positions = gl.getUniformLocation(program, "u_positions");
+    u_count = gl.getUniformLocation(program, "u_count");
+
+    posBuffer = gl.createBuffer();
+    colorBuffer = gl.createBuffer();
+
+
+
+    // A quad covering the whole viewport, as two triangles: its corners are
+    // the corners of clip space, from (-1, -1) to (1, 1)
+    const corners = new Float32Array([
+        -1, -1,     1, -1,     1, 1,       // first triangle
+        -1, -1,     1, 1,     -1, 1,       // second triangle
+    ]);
+
+    quad_vao = gl.createVertexArray();
+    gl.bindVertexArray(quad_vao);
+
+    const buffer = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+    gl.bufferData(gl.ARRAY_BUFFER, corners, gl.STATIC_DRAW);
+
+    const a_position = gl.getAttribLocation(program, "a_position");
+    gl.vertexAttribPointer(a_position, 2, gl.FLOAT, false, 0, 0);
+    gl.enableVertexAttribArray(a_position);
+
+    //point handling
+    point_vao = gl.createVertexArray();
+    gl.bindVertexArray(point_vao);
+
+    buffer2 = gl.createBuffer();
+    gl.bindVertexArray(point_vao);
+
+    gl.bindBuffer(gl.ARRAY_BUFFER,buffer2);
+    gl.bufferData(gl.ARRAY_BUFFER, MAX_SITES * 2 * 4, gl.DYNAMIC_DRAW);
+    gl.bufferData(gl.ARRAY_BUFFER, flatten(positions),gl.STATIC_DRAW);
+
+    const a_position2 = gl.getAttribLocation(point_program, "a_position");
+    gl.vertexAttribPointer(a_position2, 2, gl.FLOAT, false, 0, 0);
+    gl.enableVertexAttribArray(a_position2);
+
+
+
+    //buffer defining for the points:
+   // const point_buffer = gl.createBuffer();
+    //gl.bindBuffer(gl.ARRAY_BUFFER,point_buffer);
+    //gl
+
+    gl.bindVertexArray(null);
+
+   
+
+
+    resize();
+    window.addEventListener("resize", resize);
+    setup_input();
+
+    gl.viewport(0, 0, canvas.width, canvas.height);
+    gl.clearColor(0.0, 0.0, 0.0, 1.0);
+
+    window.requestAnimationFrame(animate);
+}
+
+function animate(timestamp) {
+    window.requestAnimationFrame(animate);
+
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.bindVertexArray(quad_vao);
+    gl.useProgram(program);
+    gl.uniform2fv(u_center, center);
+    gl.uniform1f(u_scale, scale);
+    gl.uniform1f(u_world_half_width, WORLD_HALF_WIDTH);
+    gl.uniform2fv(u_positions, flatten(positions));
+    gl.uniform4fv(u_colors, flatten(colors));
+    gl.uniform1i(u_count, positions.length);
+    gl.drawArrays(gl.TRIANGLES, 0, 6);
+
+
+    gl.useProgram(point_program);
+    gl.bindVertexArray(point_vao);
+    gl.drawArrays(gl.POINTS, 0, positions.length);
+
+
+    gl.bindVertexArray(null);
+    gl.useProgram(null);
+}
+
+loadShadersFromURLS(["quad.vert", "quad.frag","point.frag","point.vert"]).then(shaders => setup(shaders));

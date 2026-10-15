@@ -131,6 +131,9 @@ function on_mouse_down(x, y) {
     }
 }
 
+// TEST CHANGE TO TEST CHANGE HAHAHAHA
+let x = 1;
+
 function on_mouse_move(x, y) {
     if (!is_press || !last_mouse_pos) return;
 

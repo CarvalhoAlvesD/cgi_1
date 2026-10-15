@@ -6,7 +6,7 @@ var canvas;
 var posBuffer, colorBuffer;
 
 var buffer2;
-var u_center, u_scale, u_world_half_width,u_colors, u_positions, u_count;
+var u_center, u_scale, u_world_half_width,u_colors, u_positions, u_count, u_distance_type;
 var point_u_center, point_u_scale, point_u_whw;
 /** @type {WebGL2RenderingContext} */
 let gl;
@@ -31,6 +31,7 @@ var center = [0.0, 0.0];
 let scale = 1.0;
 var borders = false;
 var distance_calc = 1;
+
 
 //Function for the colors of the squares:
 function random_color() {
@@ -108,13 +109,26 @@ let is_press = false;
 let is_dragging = false;
 let down_pos = null;
 let last_mouse_pos = null;
+let dragged_point_index = -1;
 
 function on_mouse_down(x, y) {
-    
     is_press = true;
     is_dragging = false;
     down_pos = [x, y];
     last_mouse_pos = [x, y];
+    dragged_point_index = -1;
+
+    const world_click = to_world(x, y);
+    const threshold = 0.3 * scale;
+
+    for (let i = 0; i < positions.length; i++) {
+        const site = positions[i];
+        const dist = Math.hypot(site[0] - world_click[0], site[1] - world_click[1]);
+        if (dist < threshold) { // mouse down near enough to an existing site
+            dragged_point_index = i;
+            break;
+        }
+    }
 }
 
 function on_mouse_move(x, y) {
@@ -128,6 +142,15 @@ function on_mouse_move(x, y) {
         }
     }
 
+    if (dragged_point_index !== -1) {
+        positions[dragged_point_index] = to_world(x, y);
+
+        gl.bindBuffer(gl.ARRAY_BUFFER, buffer2);
+        gl.bufferData(gl.ARRAY_BUFFER, flatten(positions), gl.STATIC_DRAW);
+        return;
+    }
+
+
     const dx = x - last_mouse_pos[0];
     const dy = y - last_mouse_pos[1];
 
@@ -139,10 +162,11 @@ function on_mouse_up(x, y) {
     if (!is_press) return;
     is_press = false;
 
-    if (is_dragging) {
+    if (is_dragging || dragged_point_index !== -1) {
         is_dragging = false;
         down_pos = null;
         last_mouse_pos = null;
+        dragged_point_index = -1;
         return;
     }
     positions.push(to_world(x,y));
@@ -161,12 +185,16 @@ function on_key(key) {
     switch (key) {
         case '1':       // Euclidean distance
             distance_calc = 1;
+            break;
         case '2':       // Manhattan distance
             distance_calc = 2;
+            break;
         case '3':       // Chebyshev distance
             distance_calc = 3;
+            break;
         case 'b':       // toggle cell borders
             borders = !borders;
+            break;
         case 'x':       // remove the site under the pointer
             break;
         case 'm':       // switch rendering technique / split view
@@ -218,6 +246,8 @@ function setup(shaders) {
 
     posBuffer = gl.createBuffer();
     colorBuffer = gl.createBuffer();
+
+    u_distance_type = gl.getUniformLocation(program, "u_distance_type");
 
 
 
@@ -279,12 +309,15 @@ function animate(timestamp) {
     gl.clear(gl.COLOR_BUFFER_BIT);
     gl.bindVertexArray(quad_vao);
     gl.useProgram(program);
+
     gl.uniform2fv(u_center, center);
     gl.uniform1f(u_scale, scale);
     gl.uniform1f(u_world_half_width, WORLD_HALF_WIDTH);
     gl.uniform2fv(u_positions, flatten(positions));
     gl.uniform4fv(u_colors, flatten(colors));
     gl.uniform1i(u_count, positions.length);
+    gl.uniform1i(u_distance_type, distance_calc);
+
     gl.drawArrays(gl.TRIANGLES, 0, 6);
 
 
@@ -292,6 +325,7 @@ function animate(timestamp) {
     gl.uniform2fv(point_u_center, center);
     gl.uniform1f(point_u_scale, scale);
     gl.uniform1f(point_u_whw, WORLD_HALF_WIDTH);
+
     gl.bindVertexArray(point_vao);
     gl.drawArrays(gl.POINTS, 0, positions.length);
 

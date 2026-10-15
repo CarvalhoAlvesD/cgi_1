@@ -6,7 +6,7 @@ var canvas;
 var posBuffer, colorBuffer;
 
 var buffer2;
-var u_center, u_scale, u_world_half_width,u_colors, u_positions, u_count, u_distance_type;
+var u_center, u_scale, u_world_half_width,u_colors, u_positions, u_count, u_distance_type, u_borders;
 var point_u_center, point_u_scale, point_u_whw;
 /** @type {WebGL2RenderingContext} */
 let gl;
@@ -32,6 +32,12 @@ let scale = 1.0;
 var borders = false;
 var distance_calc = 1;
 
+
+function euclid_dist(p1, p2) {
+    let dx = p2[0] - p1[0];
+    let dy = p2[1] - p1[1];
+    return Math.sqrt(dx * dx + dy * dy);
+}
 
 //Function for the colors of the squares:
 function random_color() {
@@ -110,6 +116,7 @@ let is_dragging = false;
 let down_pos = null;
 let last_mouse_pos = null;
 let dragged_point_index = -1;
+let curr_mouse_pixel = [0, 0];
 
 function on_mouse_down(x, y) {
     is_press = true;
@@ -131,11 +138,11 @@ function on_mouse_down(x, y) {
     }
 }
 
-// TEST CHANGE TO TEST CHANGE HAHAHAHA
-let x = 1;
 
 function on_mouse_move(x, y) {
+    curr_mouse_pixel = [x, y];
     if (!is_press || !last_mouse_pos) return;
+    
 
     if (!is_dragging) {
         if (Math.hypot(x - down_pos[0], y - down_pos[1]) > 4) {
@@ -199,6 +206,26 @@ function on_key(key) {
             borders = !borders;
             break;
         case 'x':       // remove the site under the pointer
+            if (positions.length === 0) break;
+
+            const world_cursor = to_world(curr_mouse_pixel[0], curr_mouse_pixel[1]);
+            let closest_index = -1;
+            let min_distance = 10e5;
+
+            for (let i = 0; i < positions.length; i++) {
+                const site = positions[i];
+                const dist = euclid_dist(site, world_cursor);
+                if (dist < min_distance) {
+                    min_distance = dist;
+                    closest_index = i;
+                }
+            }
+
+            positions.splice(closest_index, 1);
+            colors.splice(closest_index, 1);
+
+            gl.bindBuffer(gl.ARRAY_BUFFER, buffer2);
+            gl.bufferData(gl.ARRAY_BUFFER, flatten(positions), gl.STATIC_DRAW);
             break;
         case 'm':       // switch rendering technique / split view
             break;
@@ -251,6 +278,7 @@ function setup(shaders) {
     colorBuffer = gl.createBuffer();
 
     u_distance_type = gl.getUniformLocation(program, "u_distance_type");
+    u_borders = gl.getUniformLocation(program, "u_borders");
 
 
 
@@ -320,6 +348,7 @@ function animate(timestamp) {
     gl.uniform4fv(u_colors, flatten(colors));
     gl.uniform1i(u_count, positions.length);
     gl.uniform1i(u_distance_type, distance_calc);
+    gl.uniform1i(u_borders, borders ? 1: 0);
 
     gl.drawArrays(gl.TRIANGLES, 0, 6);
 

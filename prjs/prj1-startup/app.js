@@ -7,6 +7,7 @@ var posBuffer, colorBuffer;
 
 var buffer2;
 var u_center, u_scale, u_world_half_width,u_colors, u_positions, u_count;
+var point_u_center, point_u_scale, point_u_whw;
 /** @type {WebGL2RenderingContext} */
 let gl;
 
@@ -21,13 +22,15 @@ let point_vao; //the points
 // clip space, precisely so the two are never confused with one another.
 const WORLD_HALF_WIDTH = 10.0;
 const MAX_SITES  = 60;
-const positions = [vec2(0.0,0.0)];
-const colors = [vec4(1.0, 0.0, 0.0, 1.0)];
+const positions = [];
+const colors = [];
 
 var count = 1;
 
 var center = [0.0, 0.0];
-let scale = 0.2;
+let scale = 1.0;
+var borders = false;
+var distance_calc = 1;
 
 //Function for the colors of the squares:
 function random_color() {
@@ -107,6 +110,7 @@ let down_pos = null;
 let last_mouse_pos = null;
 
 function on_mouse_down(x, y) {
+    
     is_press = true;
     is_dragging = false;
     down_pos = [x, y];
@@ -141,7 +145,7 @@ function on_mouse_up(x, y) {
         last_mouse_pos = null;
         return;
     }
-    positions.push(vec2(     2 * x / canvas.width - 1, 1 - 2 * y / canvas.height));
+    positions.push(to_world(x,y));
     gl.bindBuffer(gl.ARRAY_BUFFER, buffer2);
     gl.bufferData(gl.ARRAY_BUFFER, flatten(positions), gl.STATIC_DRAW);
 
@@ -156,13 +160,13 @@ function on_wheel(x, y, dy) {
 function on_key(key) {
     switch (key) {
         case '1':       // Euclidean distance
-            break;
+            distance_calc = 1;
         case '2':       // Manhattan distance
-            break;
+            distance_calc = 2;
         case '3':       // Chebyshev distance
-            break;
+            distance_calc = 3;
         case 'b':       // toggle cell borders
-            break;
+            borders = !borders;
         case 'x':       // remove the site under the pointer
             break;
         case 'm':       // switch rendering technique / split view
@@ -176,7 +180,7 @@ function on_key(key) {
 function resize() {
     // Match the canvas' drawing buffer to the size it is shown at, and
     // draw over all of it
-    canvas.width = window.innerWidth;
+    canvas.width = window.innerWidth ;
     canvas.height = window.innerHeight;
     gl.viewport(0, 0, canvas.width, canvas.height);
 }
@@ -199,7 +203,7 @@ function setup(shaders) {
     program = buildProgramFromSources(gl, shaders["quad.vert"], shaders["quad.frag"]);
 
     //program for the points
-    point_program = buildProgramFromSources(gl, shaders["quad.vert"], shaders["point.frag"]);
+    point_program = buildProgramFromSources(gl, shaders["point.vert"], shaders["point.frag"]);
 
     u_center = gl.getUniformLocation(program, "u_center");
     u_scale = gl.getUniformLocation(program, "u_scale");
@@ -207,6 +211,10 @@ function setup(shaders) {
     u_colors = gl.getUniformLocation(program,"u_colors");
     u_positions = gl.getUniformLocation(program, "u_positions");
     u_count = gl.getUniformLocation(program, "u_count");
+
+    point_u_center = gl.getUniformLocation(point_program,"u_center");
+    point_u_scale = gl.getUniformLocation(point_program,"u_scale");
+    point_u_whw = gl.getUniformLocation(point_program,"u_world_half_width");
 
     posBuffer = gl.createBuffer();
     colorBuffer = gl.createBuffer();
@@ -239,7 +247,7 @@ function setup(shaders) {
     gl.bindVertexArray(point_vao);
 
     gl.bindBuffer(gl.ARRAY_BUFFER,buffer2);
-    gl.bufferData(gl.ARRAY_BUFFER, MAX_SITES * 2 * 4, gl.DYNAMIC_DRAW);
+
     gl.bufferData(gl.ARRAY_BUFFER, flatten(positions),gl.STATIC_DRAW);
 
     const a_position2 = gl.getAttribLocation(point_program, "a_position");
@@ -259,7 +267,6 @@ function setup(shaders) {
     window.addEventListener("resize", resize);
     setup_input();
     setup_zoom();
-
     gl.viewport(0, 0, canvas.width, canvas.height);
     gl.clearColor(0.0, 0.0, 0.0, 1.0);
 
@@ -282,6 +289,9 @@ function animate(timestamp) {
 
 
     gl.useProgram(point_program);
+    gl.uniform2fv(point_u_center, center);
+    gl.uniform1f(point_u_scale, scale);
+    gl.uniform1f(point_u_whw, WORLD_HALF_WIDTH);
     gl.bindVertexArray(point_vao);
     gl.drawArrays(gl.POINTS, 0, positions.length);
 

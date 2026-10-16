@@ -24,6 +24,8 @@ const WORLD_HALF_WIDTH = 10.0;
 const MAX_SITES  = 60;
 const positions = [];
 const colors = [];
+const velocities = [];
+let drifting = false; // used in drifting sites option
 
 var count = 1;
 
@@ -54,6 +56,7 @@ function to_world(x, y) {
     );
 }
 
+/* 
 function add_vertex(x, y) {
 
     pending.push(to_world(x, y));
@@ -63,7 +66,7 @@ function add_vertex(x, y) {
         pending = [];
         update_buffers();
     }
-}
+} */
   
 
 // Move the view by (dx, dy) screen pixels. However zoomed in the view is,
@@ -117,6 +120,7 @@ let down_pos = null;
 let last_mouse_pos = null;
 let dragged_point_index = -1;
 let curr_mouse_pixel = [0, 0];
+
 
 function on_mouse_down(x, y) {
     is_press = true;
@@ -180,6 +184,7 @@ function on_mouse_up(x, y) {
         return;
     }
     positions.push(to_world(x,y));
+    velocities.push([(Math.random() - 0.5) * 0.03, (Math.random() - 0.5) * 0.03]);
     gl.bindBuffer(gl.ARRAY_BUFFER, buffer2);
     gl.bufferData(gl.ARRAY_BUFFER, flatten(positions), gl.STATIC_DRAW);
 
@@ -205,6 +210,10 @@ function on_key(key) {
         case 'b':       // toggle cell borders
             borders = !borders;
             break;
+        case 'd':
+            if (event && event.repeat) return;
+            drifting = !drifting;
+            break;
         case 'x':       // remove the site under the pointer
             if (positions.length === 0) break;
 
@@ -223,6 +232,7 @@ function on_key(key) {
 
             positions.splice(closest_index, 1);
             colors.splice(closest_index, 1);
+            velocities.splice(closest_index, 1);
 
             gl.bindBuffer(gl.ARRAY_BUFFER, buffer2);
             gl.bufferData(gl.ARRAY_BUFFER, flatten(positions), gl.STATIC_DRAW);
@@ -251,7 +261,7 @@ function setup_input() {
         on_wheel(event.offsetX, event.offsetY, event.deltaY);
         event.preventDefault();     // don't let the page scroll as well
     });
-    window.addEventListener("keydown", (event) => on_key(event.key));
+    window.addEventListener("keydown", (event) => on_key(event.key, event));
 }
 
 function setup(shaders) {
@@ -336,6 +346,22 @@ function setup(shaders) {
 
 function animate(timestamp) {
     window.requestAnimationFrame(animate);
+
+    // drifting sites
+    if (drifting && positions.length > 0) {
+        for (let i = 0; i < positions.length; i++) {
+            positions[i][0] += velocities[i][0];
+            positions[i][1] += velocities[i][1];
+
+             // keep in-bounds
+            if (Math.abs(positions[i][0]) >= WORLD_HALF_WIDTH) velocities[i][0] *= -1;
+            if (Math.abs(positions[i][1]) >= WORLD_HALF_WIDTH) velocities[i][1] *= -1;
+        } 
+        // update buffer every frame
+        gl.bindBuffer(gl.ARRAY_BUFFER, buffer2);
+        gl.bufferData(gl.ARRAY_BUFFER, flatten(positions), gl.STATIC_DRAW); 
+    }
+
 
     gl.clear(gl.COLOR_BUFFER_BIT);
     gl.bindVertexArray(quad_vao);

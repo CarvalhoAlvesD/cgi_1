@@ -20,6 +20,8 @@ float get_distance(vec2 p1, vec2 p2, int metric) {
         case 2: return abs(dx) + abs(dy); // manhattan
         case 3: return max(abs(dx), abs(dy)); // chebyshev
     }
+
+    return sqrt(dx * dx + dy * dy);
 }
 
 void main() {
@@ -46,9 +48,12 @@ void main() {
         color = vec4(0.0f, 0.08f, 1.0f, 1.0f);
     }else {
         if (u_borders == 1 && best_2 != -1 && (dist_2 - dist_1) < 0.05) {
-            color = vec4(1.0f, 1.0f, 1.0f, 0.84f);
+            color = vec4(1.0f);
         } else {
-            color = u_colors[best_1];
+            // TODO brinca com os valores min e max no clamp(x, min, max) para imitar o que tá no enunciado
+            // TODO basicamente o shading aumenta/diminui o efeito de lanterna que vai dos sites para o resto das regiões
+            float shading = clamp(1.0 - dist_1 * 0.08, 0.5, 1.0);
+            color = vec4(u_colors[best_1].rgb * shading, 1.0);
         }
     }
     

@@ -12,7 +12,7 @@ var point_u_center, point_u_scale, point_u_whw;
 let gl;
 
 let program, point_program;
-let quad_vao;       // the quad covering the whole viewport
+let quad_vao;  // the quad covering the whole viewport
 let point_vao; //the points 
 
 // The scene lives in its own coordinate system, unrelated to both pixels
@@ -20,8 +20,9 @@ let point_vao; //the points
 // application. WORLD_HALF_WIDTH says how much of it is visible across the
 // canvas at the default zoom -- from -10 to 10 rather than the -1 to 1 of
 // clip space, precisely so the two are never confused with one another.
+
 const WORLD_HALF_WIDTH = 10.0;
-const MAX_SITES  = 60;
+const MAX_SITES  = 5;
 const positions = [];
 const colors = [];
 const velocities = [];
@@ -183,20 +184,29 @@ function on_mouse_up(x, y) {
         dragged_point_index = -1;
         return;
     }
-    positions.push(to_world(x,y));
-    velocities.push([(Math.random() - 0.5) * 0.03, (Math.random() - 0.5) * 0.03]);
-    gl.bindBuffer(gl.ARRAY_BUFFER, buffer2);
-    gl.bufferData(gl.ARRAY_BUFFER, flatten(positions), gl.STATIC_DRAW);
+    
+    if (positions.length < MAX_SITES) {
+        positions.push(to_world(x, y));
+        gl.bindBuffer(gl.ARRAY_BUFFER, buffer2);
+        gl.bufferData(gl.ARRAY_BUFFER, flatten(positions), gl.STATIC_DRAW);
+        colors.push(random_color());
+        count++;
 
-    colors.push(random_color());
-    count ++;
+        velocities.push([
+            (Math.random() - 0.5) * 0.05,
+            (Math.random() - 0.5) * 0.05
+        ]);
+    }
+
+
+  
 }
 
 // dy > 0 when the wheel is scrolled down (towards the user)
 function on_wheel(x, y, dy) {
 }
 
-function on_key(key) {
+function on_key(key, event) {
     switch (key) {
         case '1':       // Euclidean distance
             distance_calc = 1;
@@ -259,7 +269,7 @@ function setup_input() {
     window.addEventListener("mouseup", (event) => on_mouse_up(event.offsetX, event.offsetY));
     canvas.addEventListener("wheel", (event) => {
         on_wheel(event.offsetX, event.offsetY, event.deltaY);
-        event.preventDefault();     // don't let the page scroll as well
+        //event.preventDefault();     // don't let the page scroll as well
     });
     window.addEventListener("keydown", (event) => on_key(event.key, event));
 }

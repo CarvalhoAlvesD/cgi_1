@@ -57,19 +57,6 @@ function to_world(x, y) {
     );
 }
 
-/* 
-function add_vertex(x, y) {
-
-    pending.push(to_world(x, y));
-    if (pending.length == 3) {
-        positions.push(...pending);
-        colors.push(random_color(), random_color(), random_color());
-        pending = [];
-        update_buffers();
-    }
-} */
-  
-
 // Move the view by (dx, dy) screen pixels. However zoomed in the view is,
 // dragging must feel the same: the content under the pointer at the start
 // of the drag should still be under the pointer at the end of it. The
@@ -193,8 +180,8 @@ function on_mouse_up(x, y) {
         count++;
 
         velocities.push([
-            (Math.random() - 0.5) * 0.05,
-            (Math.random() - 0.5) * 0.05
+            (Math.random() - 0.5) * 0.9, // v_x
+            (Math.random() - 0.5) * 0.9 // v_y
         ]);
     }
 

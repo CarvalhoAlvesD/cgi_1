@@ -12,7 +12,7 @@ var point_u_center, point_u_scale, point_u_whw;
 let gl;
 
 let program, point_program;
-let quad_vao;       // the quad covering the whole viewport
+let quad_vao;  // the quad covering the whole viewport
 let point_vao; //the points 
 
 // The scene lives in its own coordinate system, unrelated to both pixels
@@ -20,6 +20,7 @@ let point_vao; //the points
 // application. WORLD_HALF_WIDTH says how much of it is visible across the
 // canvas at the default zoom -- from -10 to 10 rather than the -1 to 1 of
 // clip space, precisely so the two are never confused with one another.
+
 const WORLD_HALF_WIDTH = 10.0;
 const MAX_SITES  = 60;
 const positions = [];
@@ -33,6 +34,10 @@ var center = [0.0, 0.0];
 let scale = 1.0;
 var borders = false;
 var distance_calc = 1;
+
+let funny_mode = false; // lower funny_mode_update_interval for even more funny!
+let frame_counter = 0;
+const funny_mode_update_interval = 20; // lower this at your own risk!
 
 
 function euclid_dist(p1, p2) {
@@ -55,19 +60,6 @@ function to_world(x, y) {
         ny * WORLD_HALF_WIDTH * scale + center[1]
     );
 }
-
-/* 
-function add_vertex(x, y) {
-
-    pending.push(to_world(x, y));
-    if (pending.length == 3) {
-        positions.push(...pending);
-        colors.push(random_color(), random_color(), random_color());
-        pending = [];
-        update_buffers();
-    }
-} */
-  
 
 // Move the view by (dx, dy) screen pixels. However zoomed in the view is,
 // dragging must feel the same: the content under the pointer at the start
@@ -183,20 +175,29 @@ function on_mouse_up(x, y) {
         dragged_point_index = -1;
         return;
     }
-    positions.push(to_world(x,y));
-    velocities.push([(Math.random() - 0.5) * 0.03, (Math.random() - 0.5) * 0.03]);
-    gl.bindBuffer(gl.ARRAY_BUFFER, buffer2);
-    gl.bufferData(gl.ARRAY_BUFFER, flatten(positions), gl.STATIC_DRAW);
+    
+    if (positions.length < MAX_SITES) {
+        positions.push(to_world(x, y));
+        gl.bindBuffer(gl.ARRAY_BUFFER, buffer2);
+        gl.bufferData(gl.ARRAY_BUFFER, flatten(positions), gl.STATIC_DRAW);
+        colors.push(random_color());
+        count++;
 
-    colors.push(random_color());
-    count ++;
+        velocities.push([
+            (Math.random() - 0.5) * 0.05, // v_x
+            (Math.random() - 0.5) * 0.05 // v_y
+        ]);
+    }
+
+
+  
 }
 
 // dy > 0 when the wheel is scrolled down (towards the user)
 function on_wheel(x, y, dy) {
 }
 
-function on_key(key) {
+function on_key(key, event) {
     switch (key) {
         case '1':       // Euclidean distance
             distance_calc = 1;
@@ -211,8 +212,18 @@ function on_key(key) {
             borders = !borders;
             break;
         case 'd':
-            if (event && event.repeat) return;
+            if (event && event.repeat) return; // prevent pressing down to have any effect
             drifting = !drifting;
+            break;
+        case 'e':
+            //if (event && event.repeat) return;
+            funny_mode = !funny_mode;
+            break;
+        case 'l':   // toggle legend
+            const menu = document.getElementById("help-menu");
+            if (menu) {
+                menu.style.display = (menu.style.display === "none") ? "block" : "none";
+            }
             break;
         case 'x':       // remove the site under the pointer
             if (positions.length === 0) break;
@@ -237,7 +248,7 @@ function on_key(key) {
             gl.bindBuffer(gl.ARRAY_BUFFER, buffer2);
             gl.bufferData(gl.ARRAY_BUFFER, flatten(positions), gl.STATIC_DRAW);
             break;
-        case 'm':       // switch rendering technique / split view
+        case 'm':       // switch rendering technique / split view (not implemented <:^(     ))
             break;
     }
 }
@@ -259,7 +270,6 @@ function setup_input() {
     window.addEventListener("mouseup", (event) => on_mouse_up(event.offsetX, event.offsetY));
     canvas.addEventListener("wheel", (event) => {
         on_wheel(event.offsetX, event.offsetY, event.deltaY);
-        event.preventDefault();     // don't let the page scroll as well
     });
     window.addEventListener("keydown", (event) => on_key(event.key, event));
 }
@@ -326,12 +336,6 @@ function setup(shaders) {
     gl.enableVertexAttribArray(a_position2);
 
 
-
-    //buffer defining for the points:
-   // const point_buffer = gl.createBuffer();
-    //gl.bindBuffer(gl.ARRAY_BUFFER,point_buffer);
-    //gl
-
     gl.bindVertexArray(null);
 
     resize();
@@ -354,12 +358,23 @@ function animate(timestamp) {
             positions[i][1] += velocities[i][1];
 
              // keep in-bounds
-            if (Math.abs(positions[i][0]) >= WORLD_HALF_WIDTH) velocities[i][0] *= -1;
-            if (Math.abs(positions[i][1]) >= WORLD_HALF_WIDTH) velocities[i][1] *= -1;
+            if (Math.abs(positions[i][0]) >= WORLD_HALF_WIDTH * scale) velocities[i][0] *= -1;
+            if (Math.abs(positions[i][1]) >= WORLD_HALF_WIDTH * scale) velocities[i][1] *= -1;
         } 
         // update buffer every frame
         gl.bindBuffer(gl.ARRAY_BUFFER, buffer2);
         gl.bufferData(gl.ARRAY_BUFFER, flatten(positions), gl.STATIC_DRAW); 
+    }
+
+    if (funny_mode && colors.length >0) {
+        frame_counter++;
+        if (frame_counter >= funny_mode_update_interval) {
+            frame_counter = 0;
+            for (let i = 0; i < colors.length; i++) {
+                colors[i] = random_color();
+            }
+        }
+        
     }
 
 

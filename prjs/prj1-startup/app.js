@@ -35,9 +35,9 @@ let scale = 1.0;
 var borders = false;
 var distance_calc = 1;
 
-let funny_mode = false; // lower funny_mode_update_interval for even more funny!
+let funny_mode = false;
 let frame_counter = 0;
-const funny_mode_update_interval = 20; // lower this at your own risk!
+const funny_mode_update_interval = 5;
 
 
 function euclid_dist(p1, p2) {
@@ -212,11 +212,9 @@ function on_key(key, event) {
             borders = !borders;
             break;
         case 'd':
-            if (event && event.repeat) return; // prevent pressing down to have any effect
             drifting = !drifting;
             break;
         case 'e':
-            //if (event && event.repeat) return;
             funny_mode = !funny_mode;
             break;
         case 'l':   // toggle legend
@@ -366,7 +364,7 @@ function animate(timestamp) {
         gl.bufferData(gl.ARRAY_BUFFER, flatten(positions), gl.STATIC_DRAW); 
     }
 
-    if (funny_mode && colors.length >0) {
+    if (funny_mode && colors.length > 0) {
         frame_counter++;
         if (frame_counter >= funny_mode_update_interval) {
             frame_counter = 0;

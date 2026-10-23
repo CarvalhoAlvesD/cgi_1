@@ -22,7 +22,7 @@ let point_vao; //the points
 // clip space, precisely so the two are never confused with one another.
 
 const WORLD_HALF_WIDTH = 10.0;
-const MAX_SITES  = 60;
+const MAX_SITES  = 5;
 const positions = [];
 const colors = [];
 const velocities = [];

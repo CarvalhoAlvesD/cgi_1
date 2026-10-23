@@ -37,7 +37,7 @@ var distance_calc = 1;
 
 let funny_mode = false;
 let frame_counter = 0;
-const funny_mode_update_interval = 5;
+const funny_mode_update_interval = 10;
 
 
 function euclid_dist(p1, p2) {

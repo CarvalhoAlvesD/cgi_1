@@ -22,7 +22,8 @@ let point_vao; //the points
 // clip space, precisely so the two are never confused with one another.
 
 const WORLD_HALF_WIDTH = 10.0;
-const MAX_SITES  = 5;
+const DRIFT_SPEED = 0.25;
+const MAX_SITES  = 20;
 const positions = [];
 const colors = [];
 const velocities = [];
@@ -184,8 +185,8 @@ function on_mouse_up(x, y) {
         count++;
 
         velocities.push([
-            (Math.random() - 0.5) * 0.05, // v_x
-            (Math.random() - 0.5) * 0.05 // v_y
+            (Math.random() - 0.5) * DRIFT_SPEED, // v_x
+            (Math.random() - 0.5) * DRIFT_SPEED // v_y
         ]);
     }
 
@@ -197,7 +198,7 @@ function on_mouse_up(x, y) {
 function on_wheel(x, y, dy) {
 }
 
-function on_key(key, event) {
+function on_key(key) {
     switch (key) {
         case '1':       // Euclidean distance
             distance_calc = 1;
@@ -246,7 +247,8 @@ function on_key(key, event) {
             gl.bindBuffer(gl.ARRAY_BUFFER, buffer2);
             gl.bufferData(gl.ARRAY_BUFFER, flatten(positions), gl.STATIC_DRAW);
             break;
-        case 'm':       // switch rendering technique / split view (not implemented <:^(     ))
+        case 'm':       /* switch rendering technique / split view (not implemented <:^( */
+        
             break;
     }
 }
@@ -351,13 +353,33 @@ function animate(timestamp) {
 
     // drifting sites
     if (drifting && positions.length > 0) {
+        const half_span = WORLD_HALF_WIDTH * scale;
+        const x_min = center[0] - half_span;
+        const x_max = center[0] + half_span;
+        const y_min = center[1] - half_span;
+        const y_max = center[1] + half_span;
+
         for (let i = 0; i < positions.length; i++) {
             positions[i][0] += velocities[i][0];
             positions[i][1] += velocities[i][1];
 
-             // keep in-bounds
-            if (Math.abs(positions[i][0]) >= WORLD_HALF_WIDTH * scale) velocities[i][0] *= -1;
-            if (Math.abs(positions[i][1]) >= WORLD_HALF_WIDTH * scale) velocities[i][1] *= -1;
+            // Bounce off x bounds 
+            if (positions[i][0] <= x_min) {
+                positions[i][0] = x_min;
+                velocities[i][0] *= -1;
+            } else if (positions[i][0] >= x_max) {
+                positions[i][0] = x_max;
+                velocities[i][0] *= -1;
+            }
+
+            // Bounce off y bounds
+            if (positions[i][1] <= y_min) {
+                positions[i][1] = y_min;
+                velocities[i][1] *= -1;
+            } else if (positions[i][1] >= y_max) {
+                positions[i][1] = y_max;
+                velocities[i][1] *= -1;
+            }
         } 
         // update buffer every frame
         gl.bindBuffer(gl.ARRAY_BUFFER, buffer2);
@@ -372,9 +394,7 @@ function animate(timestamp) {
                 colors[i] = random_color();
             }
         }
-        
     }
-
 
     gl.clear(gl.COLOR_BUFFER_BIT);
     gl.bindVertexArray(quad_vao);
@@ -387,10 +407,9 @@ function animate(timestamp) {
     gl.uniform4fv(u_colors, flatten(colors));
     gl.uniform1i(u_count, positions.length);
     gl.uniform1i(u_distance_type, distance_calc);
-    gl.uniform1i(u_borders, borders ? 1: 0);
+    gl.uniform1i(u_borders, borders ? 1 : 0);
 
     gl.drawArrays(gl.TRIANGLES, 0, 6);
-
 
     gl.useProgram(point_program);
     gl.uniform2fv(point_u_center, center);
@@ -399,7 +418,6 @@ function animate(timestamp) {
 
     gl.bindVertexArray(point_vao);
     gl.drawArrays(gl.POINTS, 0, positions.length);
-
 
     gl.bindVertexArray(null);
     gl.useProgram(null);
